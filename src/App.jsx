@@ -17583,7 +17583,7 @@ window.addEventListener('message',function(e){
           })()}
 
           {/* -- COMING SOON (other nav items) -- */}
-          {!accountingMode && !["dashboard", "customers", "jobs", "pipeline", "budgeting", "estimating", "mpvendors", "vendors", "finance", "sites", "projects", "team", "subcontractors", "bids", "active-sites", "pricing", "inbox", "completed", "dead"].includes(activeNav) && (
+          {!accountingMode && !["dashboard", "customers", "jobs", "pipeline", "budgeting", "estimating", "mpvendors", "vendors", "finance", "sites", "projects", "team", "subcontractors", "bids", "active-sites", "pricing", "inbox", "work-orders", "completed", "dead"].includes(activeNav) && (
             <div className="fade-in">
               <div style={{ marginBottom: 28 }}>
                 <div style={{ fontSize: 22, fontWeight: 700, color: "#1A2240", textTransform: "uppercase" }}>{navItems.find(n => n.id === activeNav)?.label}</div>
