@@ -396,6 +396,7 @@ const NAV_ITEMS = {
   facility: [
     { id: "dashboard",      label: "Dashboard",      icon: "⊞" },
     { id: "inbox",          label: "Lead Inbox",     icon: "📥" },
+    { id: "work-orders",    label: "📬 Work Orders", icon: "📧" },
     { id: "jobs",           label: "Jobs",           icon: "🔨" },
     { id: "completed",      label: "Completed",      icon: "✅" },
     { id: "dead",           label: "Dead / Lost",    icon: "⊘" },
@@ -13990,6 +13991,95 @@ window.addEventListener('message',function(e){
                     <div style={{fontSize:28,marginBottom:8}}>⚙️</div>
                     <div style={{fontSize:14,fontWeight:600,color:"#1A2240",marginBottom:4}}>No active projects yet</div>
                     <div style={{fontSize:12}}>Jobs in Buyout, Do Work, and Bill will appear here.</div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
+          {/* -- FM WORK ORDERS (from Supabase lead_inbox) -- */}
+          {activeNav === "work-orders" && activeBU === "facility" && (() => {
+            const [leadInbox, setLeadInbox] = React.useState([]);
+            const [selectedInbox, setSelectedInbox] = React.useState(null);
+            const [filter, setFilter] = React.useState("all");
+            const [loading, setLoading] = React.useState(false);
+
+            React.useEffect(() => {
+              setLoading(true);
+              supabase.from("lead_inbox").select("*").order("created_at", { ascending: false }).limit(100)
+                .then(({ data, error }) => {
+                  if (error) console.error("Error fetching lead inbox:", error);
+                  setLeadInbox(data || []);
+                  setLoading(false);
+                });
+            }, []);
+
+            const filtered = filter === "unlinked" ? leadInbox.filter((x) => !x.fm_job_id) : filter === "alert" ? leadInbox.filter((x) => x.priority === "alert") : leadInbox;
+
+            const handleLinkToJob = async (inboxId) => {
+              const jobId = window.prompt("Enter Job ID to link to:");
+              if (!jobId) return;
+              const { error } = await supabase.from("lead_inbox").update({ fm_job_id: jobId, parse_status: "matched" }).eq("id", inboxId);
+              if (!error) {
+                setLeadInbox(prev => prev.map(x => x.id === inboxId ? { ...x, fm_job_id: jobId, parse_status: "matched" } : x));
+                setSelectedInbox(null);
+                alert("Linked to job!");
+              } else {
+                alert("Error linking job");
+              }
+            };
+
+            return (
+              <div style={{ padding: "20px" }}>
+                <h2>📬 Work Order Inbox</h2>
+                <div style={{ marginBottom: "15px", display: "flex", gap: "10px" }}>
+                  <button onClick={() => setFilter("all")} style={{ backgroundColor: filter === "all" ? "#2196f3" : "#e0e0e0", color: filter === "all" ? "white" : "black", padding: "8px 16px", border: "none", borderRadius: "4px", cursor: "pointer", fontWeight: filter === "all" ? "bold" : "normal" }}>All ({leadInbox.length})</button>
+                  <button onClick={() => setFilter("unlinked")} style={{ backgroundColor: filter === "unlinked" ? "#2196f3" : "#e0e0e0", color: filter === "unlinked" ? "white" : "black", padding: "8px 16px", border: "none", borderRadius: "4px", cursor: "pointer", fontWeight: filter === "unlinked" ? "bold" : "normal" }}>Unlinked ({leadInbox.filter((x) => !x.fm_job_id).length})</button>
+                  <button onClick={() => setFilter("alert")} style={{ backgroundColor: filter === "alert" ? "#d32f2f" : "#e0e0e0", color: filter === "alert" ? "white" : "black", padding: "8px 16px", border: "none", borderRadius: "4px", cursor: "pointer", fontWeight: filter === "alert" ? "bold" : "normal" }}>🚨 Alerts ({leadInbox.filter((x) => x.priority === "alert").length})</button>
+                  <button onClick={() => { setLoading(true); supabase.from("lead_inbox").select("*").order("created_at", { ascending: false }).limit(100).then(({ data }) => { setLeadInbox(data || []); setLoading(false); }); }} style={{ marginLeft: "auto", backgroundColor: "#4caf50", color: "white", padding: "8px 16px", border: "none", borderRadius: "4px", cursor: "pointer" }}>🔄 Refresh</button>
+                </div>
+                {loading ? <p>Loading...</p> : filtered.length === 0 ? <p style={{ color: "#999" }}>No work orders</p> : (
+                  <table style={{ width: "100%", borderCollapse: "collapse", backgroundColor: "#fff", borderRadius: "4px", overflow: "hidden", boxShadow: "0 1px 3px rgba(0,0,0,0.1)" }}>
+                    <thead style={{ backgroundColor: "#f5f5f5", borderBottom: "2px solid #ddd" }}>
+                      <tr>
+                        <th style={{ padding: "12px", textAlign: "left", fontWeight: "bold" }}>WO #</th>
+                        <th style={{ padding: "12px", textAlign: "left", fontWeight: "bold" }}>Platform</th>
+                        <th style={{ padding: "12px", textAlign: "left", fontWeight: "bold" }}>Store/Property</th>
+                        <th style={{ padding: "12px", textAlign: "left", fontWeight: "bold" }}>Priority</th>
+                        <th style={{ padding: "12px", textAlign: "left", fontWeight: "bold" }}>Scope</th>
+                        <th style={{ padding: "12px", textAlign: "left", fontWeight: "bold" }}>Deadline</th>
+                        <th style={{ padding: "12px", textAlign: "left", fontWeight: "bold" }}>Status</th>
+                        <th style={{ padding: "12px", textAlign: "left", fontWeight: "bold" }}>Linked Job</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filtered.map((row, idx) => (
+                        <tr key={row.id} onClick={() => setSelectedInbox(row)} style={{ borderBottom: "1px solid #eee", cursor: "pointer", backgroundColor: idx % 2 === 0 ? "#fafafa" : "#fff", transition: "background-color 0.2s" }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = "#f0f0f0"} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = idx % 2 === 0 ? "#fafafa" : "#fff"}>
+                          <td style={{ padding: "12px", fontSize: "0.9em" }}>{row.wo_number || row.project_id || "—"}</td>
+                          <td style={{ padding: "12px", fontSize: "0.9em" }}>{row.platform === "faciliq" ? "FacilIQ" : row.platform === "faxa" ? "Faxa" : "Unknown"}</td>
+                          <td style={{ padding: "12px", fontSize: "0.9em" }}>{row.store_name || "—"} ({row.store_number || "??"})</td>
+                          <td style={{ padding: "12px", fontSize: "0.9em", color: { alert: "#d32f2f", high: "#f57c00", normal: "#1976d2", low: "#388e3c" }[row.priority] || "#666", fontWeight: "bold" }}>{(row.priority || "normal").toUpperCase()}</td>
+                          <td style={{ padding: "12px", fontSize: "0.9em", maxWidth: "300px", overflow: "hidden", textOverflow: "ellipsis" }}>{(row.scope_of_work || "").substring(0, 50)}...</td>
+                          <td style={{ padding: "12px", fontSize: "0.9em" }}>{row.deadline ? new Date(row.deadline).toLocaleDateString() : "—"}</td>
+                          <td style={{ padding: "12px", fontSize: "0.9em", backgroundColor: { pending: "#999", parsed: "#2196f3", matched: "#4caf50", assigned: "#8bc34a" }[row.parse_status] || "#ccc", color: "white", padding: "4px 8px", borderRadius: "4px", fontSize: "0.85em", display: "inline-block" }}>{row.parse_status}</td>
+                          <td style={{ padding: "12px", fontSize: "0.9em", color: row.fm_job_id ? "#4caf50" : "#999", fontWeight: "bold" }}>{row.fm_job_id ? `Job #${row.fm_job_id}` : "Unlinked"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+                {selectedInbox && (
+                  <div style={{ position: "fixed", top: 0, right: 0, width: "50%", height: "100%", backgroundColor: "#fff", borderLeft: "1px solid #ddd", overflowY: "auto", zIndex: 1000, padding: "20px" }}>
+                    <button onClick={() => setSelectedInbox(null)} style={{ position: "absolute", top: "10px", right: "10px", background: "none", border: "none", fontSize: "24px", cursor: "pointer" }}>✕</button>
+                    <h2>{selectedInbox.wo_number || selectedInbox.project_id || "Work Order"}</h2>
+                    <div style={{ marginBottom: "15px" }}><label style={{ fontWeight: "bold" }}>Platform:</label><div>{selectedInbox.platform}</div></div>
+                    <div style={{ marginBottom: "15px" }}><label style={{ fontWeight: "bold" }}>Store:</label><div>{selectedInbox.store_name} ({selectedInbox.store_number})</div></div>
+                    <div style={{ marginBottom: "15px" }}><label style={{ fontWeight: "bold" }}>Priority:</label><div style={{ color: { alert: "#d32f2f", high: "#f57c00" }[selectedInbox.priority] || "#666" }}>{(selectedInbox.priority || "normal").toUpperCase()}</div></div>
+                    <div style={{ marginBottom: "15px" }}><label style={{ fontWeight: "bold" }}>Scope:</label><div>{selectedInbox.scope_of_work}</div></div>
+                    <div style={{ marginBottom: "15px" }}><label style={{ fontWeight: "bold" }}>Deadline:</label><div>{selectedInbox.deadline ? new Date(selectedInbox.deadline).toLocaleDateString() : "No deadline"}</div></div>
+                    {selectedInbox.fm_job_id && <div style={{ padding: "10px", backgroundColor: "#e8f5e9", borderRadius: "4px", marginBottom: "15px" }}><strong style={{ color: "#4caf50" }}>✓ Linked to Job #{selectedInbox.fm_job_id}</strong></div>}
+                    {!selectedInbox.fm_job_id && <button onClick={() => handleLinkToJob(selectedInbox.id)} style={{ backgroundColor: "#2196f3", color: "white", padding: "10px 20px", border: "none", borderRadius: "4px", cursor: "pointer", fontSize: "14px", fontWeight: "bold" }}>Link to Job</button>}
+                    <div style={{ marginTop: "20px", padding: "10px", backgroundColor: "#f5f5f5", borderRadius: "4px" }}><label style={{ fontWeight: "bold", fontSize: "0.9em" }}>Full Email Body:</label><pre style={{ fontSize: "0.85em", overflow: "auto", maxHeight: "300px", backgroundColor: "#fff", padding: "10px", borderRadius: "4px", margin: "10px 0 0 0" }}>{selectedInbox.email_body}</pre></div>
                   </div>
                 )}
               </div>
