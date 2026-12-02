@@ -5728,7 +5728,7 @@ function VendorJobChat({ jobId, author }) {
 }
 
 // LeadInboxView component — parses and displays work orders from lead_inbox table
-function LeadInboxView({ supabase }) {
+function LeadInboxView() {
   const [leadInbox, setLeadInbox] = useState([]);
   const [selectedInbox, setSelectedInbox] = useState(null);
   const [filter, setFilter] = useState("all");
@@ -14089,7 +14089,7 @@ window.addEventListener('message',function(e){
 
           {/* -- FM WORK ORDERS (from Supabase lead_inbox) -- */}
           {activeNav === "work-orders" && activeBU === "facility" && (
-            <LeadInboxView supabase={supabase} />
+            <LeadInboxView />
           )}
 
           {/* -- FM JOBS -- */}
